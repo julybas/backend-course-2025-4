@@ -1,6 +1,7 @@
 const { program } = require("commander");
 const fs = require("fs");
 const http = require("http");
+const { XMLBuilder } = require("fast-xml-parser");
 
 program
   .requiredOption("-i, --input <path>", "input JSON file path")
@@ -9,11 +10,6 @@ program
 
 program.parse(process.argv);
 const options = program.opts();
-
-if (!options.input) {
-  console.error("Please, specify input file");
-  process.exit(1);
-}
 
 if (!fs.existsSync(options.input)) {
   console.error("Cannot find input file");
@@ -41,17 +37,24 @@ const server = http.createServer(async (req, res) => {
         if (airTime <= airtimeMin) continue;
 
         const flight = {
-          air_time: airTime,
-          distance: distance,
+          AIR_TIME: airTime,
+          DISTANCE: distance,
         };
-        if (showDate) flight.date = date;
+        if (showDate) flight.FL_DATE = date;
 
         result.push(flight);
       } catch {
         continue;
       }
     }
+
+    const builder = new XMLBuilder({ ignoreAttributes: false, format: true });
+    const xmlData = builder.build({ flights: { flight: result } });
+
+    res.writeHead(200, { "Content-Type": "application/xml" });
+    res.end(xmlData);
   } catch (err) {
+    console.error(err);
     res.writeHead(500, { "Content-Type": "text/plain" });
     res.end("Error reading file");
   }
